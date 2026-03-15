@@ -4,9 +4,6 @@ from torch.distributions import Categorical
 
 AGENT_REGISTRY = {}
 
-# REMINDER: Finalize on new version
-new_version = False
-fixed_horizon = False
 
 def register_heuristic_agent(sim_id):
     def decorator(cls):
@@ -106,20 +103,14 @@ class Heuristic_Agent():
 
         # Deduct estimated competition losses
         # Assume int exp at the exchangability factor is applicable experience level
-        if new_version:
-            brand_weighted = world_params['brand_power'] * world_params['brand_value']
-            comp_loss_estimate = base_profits * world_params['comp_int'] * (1 - brand_weighted) * (1- app_local_exp * exp_comp_weight) * extended_obs[lookup['competitor_presence']]
-        else:
-            comp_weighted = world_params['comp_int'] * world_params['brand_power'] * world_params['brand_value']
-            comp_loss_estimate = base_profits * comp_weighted * (1 - int_exp * exp_exch) * extended_obs[lookup['competitor_presence']]
+        brand_weighted = world_params['brand_power'] * world_params['brand_value']
+        comp_loss_estimate = base_profits * world_params['comp_int'] * (1 - brand_weighted) * (1- app_local_exp * exp_comp_weight) * extended_obs[lookup['competitor_presence']]
         country_mode_profits -= comp_loss_estimate
 
         # Deduct LoF losses
         # Note: LoF is still deducted at the base profit level
-        if new_version:
-            LoF_loss_estimate = country_mode_profits * extended_obs[lookup['LoF']] * mean_lof
-        else:
-            LoF_loss_estimate = base_profits * extended_obs[lookup['LoF']] * mean_lof
+        LoF_loss_estimate = country_mode_profits * extended_obs[lookup['LoF']] * mean_lof
+
 
         LoF_loss_estimate = LoF_loss_estimate * (1- JV_flag * JV_mitigation)
 
@@ -194,9 +185,6 @@ class Heuristic_Agent_ROT():
         self.threshold = threshold
         self.device = device
 
-        if new_version == False:
-            # Use original threshold
-            self.threshold = 20
 
     def get_action(self, obs, world_params, competitors, play_hist, action_mask=None, inference=False):
         # Calculate value estimates for all actions
@@ -265,13 +253,10 @@ class Heuristic_Agent_ROT():
 
         # Deduct estimated competition losses
         # Assume int exp at the exchangability factor is applicable experience level
-        if new_version:
-            brand_weighted = world_params['brand_power'] * world_params['brand_value']
-            comp_loss_estimate = base_profits * world_params['comp_int'] * (1 - brand_weighted) * (
-                        1 - app_local_exp * exp_comp_weight) * total_obs[lookup['competitor_presence']]
-        else:
-            comp_weighted = world_params['comp_int'] * world_params['brand_power'] * world_params['brand_value']
-            comp_loss_estimate = base_profits * comp_weighted * (1 - int_exp * exp_exch) * total_obs[lookup['competitor_presence']]
+        brand_weighted = world_params['brand_power'] * world_params['brand_value']
+        comp_loss_estimate = base_profits * world_params['comp_int'] * (1 - brand_weighted) * (
+                    1 - app_local_exp * exp_comp_weight) * total_obs[lookup['competitor_presence']]
+
 
         WOS_profits -= comp_loss_estimate
         JV_profits -= comp_loss_estimate
@@ -353,8 +338,7 @@ class Heuristic_Agent_ROT():
             risk_factor = ((1 - total_obs[lookup['govern_qual']]) + total_obs[lookup['distance']] + world_params['comp_int']) / 3
             risk_to_cost_factor = risk_factor / total_obs[lookup['option_premium']]
 
-            if fixed_horizon:
-                risk_to_cost_factor = risk_to_cost_factor / np.sqrt(world_params['option_duration'])
+            risk_to_cost_factor = risk_to_cost_factor / np.sqrt(world_params['option_duration'])
 
 
             #print(f'Mean: {torch.mean(risk_to_cost_factor)}, Std: {torch.std(risk_to_cost_factor)}, Min: {torch.min(risk_to_cost_factor)}, Max: {torch.max(risk_to_cost_factor)}')

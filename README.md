@@ -3,7 +3,6 @@ Repository for dissertation with title "Artificial Intelligence in International
 
 The repository covers scripts to reproduce results for all 3 papers, as well as enabling scripts for tuning and hyperparameter exploration. 
 
-
 ## Environment Preparation
 
 To set up the python environment and install all required dependencies, use `poetry install`.
@@ -178,7 +177,7 @@ All Results are stored in your path in a folder `/charts`
 
 For Paper 3, you can either just reproduce the statistical analysis, based on my data provided in resources. Alternatively, I also provide instructions how to set up the experiment for LLMs and humans respectively. 
 
-If you want repeat the experiment in the exact same version, that I use, use this snapshot of the repository. Otherwise, checkout the latest commit. 
+If you want repeat the experiment in the exact same version, that I used, checkout this commit: f375db7993fc8b366c5ff98d7c43c2f5f1619a6b 
 
 ### Analyzing experiment data
 To reproduce the statistical analysis, based on my sample of LLM runs, expert samples and student samples, use the respective notebook:

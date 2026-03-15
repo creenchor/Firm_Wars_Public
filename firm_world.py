@@ -13,9 +13,6 @@ from pettingzoo.utils.env import ParallelEnv
 
 from pathlib import Path
 
-# Indicator between expeirment version and final version
-new_version = False
-fixed_horizon = False
 
 init_time = 0
 assign_act_time = 0
@@ -261,14 +258,10 @@ class FirmWorldEnv_New(ParallelEnv):
             self.foreign_asset_weight = self.data_dict.get('foreign_asset_weight')
 
         # Define the strength of internal uncertainty
-        # REMINDER: FINALIZE TO NEW VERSION
+        self.int_uncert_power = np.random.uniform(1.2, 1.4)
+        if self.data_dict.get('int_uncert_power') is not None:
+            self.int_uncert_power = self.data_dict.get('int_uncert_power')
 
-        if new_version:
-            self.int_uncert_power = np.random.uniform(1.2, 1.4)
-            if self.data_dict.get('int_uncert_power') is not None:
-                self.int_uncert_power = self.data_dict.get('int_uncert_power')
-        else:
-            self.int_uncert_power = 1.3
 
         # Power of local partner integrity on internal uncertainty; At full integrity, 1=Full Mitigation, 0 = No mitigation
         self.loc_partn_int_uncert_power = np.random.uniform(0.6, 0.9)
@@ -1361,13 +1354,9 @@ class FirmWorldEnv_ROT(ParallelEnv):
             self.foreign_asset_weight = self.data_dict.get('foreign_asset_weight')
 
         # Define the strength of internal uncertainty
-        # REMINDER: FINALIZE TO NEW VERSION
-        if new_version:
-            self.int_uncert_power = np.random.uniform(1.2, 1.4)
-            if self.data_dict.get('int_uncert_power') is not None:
-                self.int_uncert_power = self.data_dict.get('int_uncert_power')
-        else:
-            self.int_uncert_power = 1.3
+        self.int_uncert_power = np.random.uniform(1.2, 1.4)
+        if self.data_dict.get('int_uncert_power') is not None:
+            self.int_uncert_power = self.data_dict.get('int_uncert_power')
 
         # Power of local partner integrity on internal uncertainty; At full integrity, 1=Full Mitigation, 0 = No mitigation
         self.loc_partn_int_uncert_power = np.random.uniform(0.6, 0.9)
@@ -1394,19 +1383,6 @@ class FirmWorldEnv_ROT(ParallelEnv):
         if self.data_dict.get('saving_rate') is not None:
             self.saving_rate = self.data_dict.get('saving_rate')
 
-        if new_version==False:
-            self.option_duration = 0
-
-            # Maximum option cost
-            self.option_premium_base = np.random.uniform(0.02, 0.05)
-            if self.data_dict.get('option_premium_base') is not None:
-                self.option_premium_base = self.data_dict.get('option_premium_base')
-
-            # Option cost is modulated by competitive intensity, which drives overall risk
-            effective_comp_int = self.comp_int if self.granular_comp_loss else self.comp_int * max(num_firms-1, 1)
-
-            # Option cost per country reflects general country stability and overall competitive intensity
-            self.option_premia = (1-self.govern_qual) * effective_comp_int * self.option_premium_base
 
         # Minimum capital required to enter a new market
         self.base_min_cap = np.random.randint(4000, 8000)
@@ -1418,48 +1394,33 @@ class FirmWorldEnv_ROT(ParallelEnv):
         # Exit option provides the negative investment cost of a JV
         self.min_cap['Exit'] = - self.base_min_cap * self.entry_mode_comm['JV']
 
-        if new_version:
-            if fixed_horizon:
-                self.option_duration = np.random.randint(3, 7)
-                if self.data_dict.get('option_duration') is not None:
-                    self.option_duration = self.data_dict.get('option_duration')
+        # Set option duration
+        self.option_duration = np.random.randint(3, 7)
+        if self.data_dict.get('option_duration') is not None:
+            self.option_duration = self.data_dict.get('option_duration')
 
-                # Maximum option cost
-                self.option_premium_base = np.random.uniform(0.9, 1.51)
-                if self.data_dict.get('option_premium_base') is not None:
-                    self.option_premium_base = self.data_dict.get('option_premium_base')
+        # Maximum option cost
+        self.option_premium_base = np.random.uniform(0.9, 1.51)
+        if self.data_dict.get('option_premium_base') is not None:
+            self.option_premium_base = self.data_dict.get('option_premium_base')
 
-                # Option cost is modulated by competitive intensity, which drives overall risk
-                if self.granular_comp_loss:
-                    effective_comp_int = self.comp_int * max(num_firms - 1, 1)
-                else:
-                    effective_comp_int = self.comp_int * np.sqrt(num_firms)
+        # Option cost is modulated by competitive intensity, which drives overall risk
+        if self.granular_comp_loss:
+            effective_comp_int = self.comp_int * max(num_firms - 1, 1)
+        else:
+            effective_comp_int = self.comp_int * np.sqrt(num_firms)
 
-                # Option cost per country reflects general country stability and overall competitive intensity
-                self.option_premia = ((1 - self.govern_qual)) * effective_comp_int * np.sqrt(self.option_duration) * self.option_premium_base
-            else:
-                self.option_duration = 0
-                # Maximum option cost
-                self.option_premium_base = np.random.uniform(0.65, 1.35)
-                if self.data_dict.get('option_premium_base') is not None:
-                    self.option_premium_base = self.data_dict.get('option_premium_base')
-
-                # Option cost is modulated by competitive intensity, which drives overall risk
-                if self.granular_comp_loss:
-                    effective_comp_int = self.comp_int * max(num_firms - 1, 1)
-                else:
-                    effective_comp_int = self.comp_int * np.sqrt(num_firms)
-                # Option cost per country reflects general country stability and overall competitive intensity
-                self.option_premia = ((1 - self.govern_qual)) * effective_comp_int * self.option_premium_base
+        # Option cost per country reflects general country stability and overall competitive intensity
+        self.option_premia = ((1 - self.govern_qual)) * effective_comp_int * np.sqrt(self.option_duration) * self.option_premium_base
 
         # Create mask to check budget constraints for each mode
         budget_dicts = {}
         for mode in self.entry_modes:
             budget_dicts[mode] = np.array([self.min_cap[mode]] * num_countries)
 
-        if new_version == False or (new_version and fixed_horizon):
-            # Add risk-premium
-            budget_dicts['JV_Opt'] = budget_dicts['JV_Opt'] * (1 + self.option_premia)
+
+        # Add risk-premium
+        budget_dicts['JV_Opt'] = budget_dicts['JV_Opt'] * (1 + self.option_premia)
 
         # Attach zero for no-action (which is alwayys free)
         budget_dicts['No_Action'] = np.array([0])
@@ -1524,10 +1485,6 @@ class FirmWorldEnv_ROT(ParallelEnv):
             self.p_exited_JVs[:, :, self.t] = self.p_exited_JVs[:, :, self.t - 1]
             self.p_comm[:, :, self.t] = self.p_comm[:, :, self.t - 1]
 
-            if new_version:
-                if fixed_horizon == False:
-                    self.p_JV_Opt[:, :, self.t] = self.p_JV_Opt[:, :, self.t - 1]
-
             # Used to store mode and country
             self.sel_action_round = {a: [] for a in self.agents}
 
@@ -1578,21 +1535,14 @@ class FirmWorldEnv_ROT(ParallelEnv):
                         self.budget_mask[agent_i, self.sel_country[agent] + self.entry_mode_index['WOS'] * self.countries] = (
                                 (self.entry_mode_comm['WOS'] - self.entry_mode_comm['JV']) * self.min_cap['WOS'])
 
-                        if new_version:
-                            if fixed_horizon:
-                                # Flag expiry date of the option for the player and that country
-                                self.JV_Opt_expiry[agent_i, self.sel_country[agent]] = self.t + self.option_duration
-                            else:
-                                # Flag that JV with option was chosen
-                                self.p_JV_Opt[agent_i, self.sel_country[agent], self.t] = 1
+
+                        # Flag expiry date of the option for the player and that country
+                        self.JV_Opt_expiry[agent_i, self.sel_country[agent]] = self.t + self.option_duration
+
                     else:
-                        if new_version:
-                            if fixed_horizon:
-                                # If any other action than JV with Option for a specific country - reset the flag
-                                self.JV_Opt_expiry[agent_i, self.sel_country[agent]] = -1
-                            else:
-                                # If any other action than JV with Option, reset flag
-                                self.p_JV_Opt[agent_i, self.sel_country[agent], self.t] = 0
+                        # If any other action than JV with Option for a specific country - reset the flag
+                        self.JV_Opt_expiry[agent_i, self.sel_country[agent]] = -1
+
 
                     if self.sel_mode[agent] == 'Exit':
                         # If mode is Exit, reset WOS cost to full price
@@ -1645,20 +1595,19 @@ class FirmWorldEnv_ROT(ParallelEnv):
 
         # Only calculate profits if sub round counter was reset to 0
         if self.sub_round == self.num_sub_rounds:
-            if fixed_horizon:
-                # Check options that expire this round
-                expired_options = self.JV_Opt_expiry == self.t
-                agent_i_list, country_list = np.where(expired_options)
+            # Check options that expire this round
+            expired_options = self.JV_Opt_expiry == self.t
+            agent_i_list, country_list = np.where(expired_options)
 
-                reverse_agent_index = {value: key for key, value in self.agent_index.items()}
+            reverse_agent_index = {value: key for key, value in self.agent_index.items()}
 
-                # Iterate over expired options - and treat it as an automatic change from JV_Opt to JV
-                for agent_i, country_id in zip(agent_i_list, country_list):
-                    self.sel_action_round[reverse_agent_index[agent_i]].append({'country': country_id,
-                                                         'mode': 'JV'})
+            # Iterate over expired options - and treat it as an automatic change from JV_Opt to JV
+            for agent_i, country_id in zip(agent_i_list, country_list):
+                self.sel_action_round[reverse_agent_index[agent_i]].append({'country': country_id,
+                                                     'mode': 'JV'})
 
-                    # Reset expiry
-                    self.JV_Opt_expiry[agent_i, country_id] = -1
+                # Reset expiry
+                self.JV_Opt_expiry[agent_i, country_id] = -1
 
 
             # Update action mask to allow any allowed action again
@@ -1776,8 +1725,7 @@ class FirmWorldEnv_ROT(ParallelEnv):
                 self.yearly_action_mask[agent][self.t] = self.action_mask[agent_i]
                 self.yearly_action_mask_budget[agent][self.t] = self.action_mask_budget[agent_i]
 
-                if new_version and fixed_horizon:
-                    self.yearly_option_expiry_t[agent][self.t] = self.JV_Opt_expiry[agent_i, :]
+                self.yearly_option_expiry_t[agent][self.t] = self.JV_Opt_expiry[agent_i, :]
 
 
         if (self.t + 1 == self.years) & self.save_results & (self.sub_round == self.num_sub_rounds):
@@ -1795,12 +1743,9 @@ class FirmWorldEnv_ROT(ParallelEnv):
         # Commitment variables for representing presence of a firm in a country
         self.p_comm = np.zeros(shape=(self.num_firms, self.countries, self.years), dtype=self.dtype)
 
-        if new_version:
-            if fixed_horizon:
-                self.JV_Opt_expiry = np.ones(shape=(self.num_firms, self.countries), dtype=self.dtype) * -1
-            else:
-                # Indicator for JV presences with options
-                self.p_JV_Opt = np.zeros(shape=(self.num_firms, self.countries, self.years), dtype=self.dtype)
+
+        self.JV_Opt_expiry = np.ones(shape=(self.num_firms, self.countries), dtype=self.dtype) * -1
+
 
         # Mark countries of origin for firms
         for agent, index in self.agent_index.items():
@@ -1902,8 +1847,8 @@ class FirmWorldEnv_ROT(ParallelEnv):
             self.yearly_action_mask_budget = {a: np.ones((self.years, self.countries * len(self.entry_modes) + 1)) for a in
                                        self.agents}
 
-            if new_version and fixed_horizon:
-                self.yearly_option_expiry_t = {a: np.ones((self.years, self.countries)) * -1 for a in
+
+            self.yearly_option_expiry_t = {a: np.ones((self.years, self.countries)) * -1 for a in
                                                self.agents}
 
     def create_trajectories(self):
@@ -2189,16 +2134,6 @@ class FirmWorldEnv_ROT(ParallelEnv):
 
         int_profits -= external_uncertainty_loss
 
-        if new_version and fixed_horizon==False:
-            # Calculate cost for options
-            options_cost = self.p_JV_Opt[:,:,self.t] * self.option_premia * self.min_cap['JV_Opt']
-
-            # Cap options at the profit amount, to avoid negative profits
-            options_cost = np.minimum(int_profits, options_cost)
-
-            # Deduct cost
-            int_profits -= options_cost
-
         return int_profits
 
     def update_player_stats(self):
@@ -2310,8 +2245,7 @@ class FirmWorldEnv_ROT(ParallelEnv):
         env_dict['int_uncert_power'] = self.int_uncert_power
         env_dict['initial_capital'] = self.initial_capital
 
-        if new_version and fixed_horizon:
-            env_dict['option_duration'] = self.option_duration
+        env_dict['option_duration'] = self.option_duration
 
         # Convert each country's partner list and chosen partners from np array to list
         env_dict['partner_lists'] = [country_partner_list.tolist() for country_partner_list in self.partner_lists]
@@ -2320,11 +2254,7 @@ class FirmWorldEnv_ROT(ParallelEnv):
         p = dict()
         p_comm = dict()
 
-        if new_version and fixed_horizon == False:
-            p_JV_Opt = dict()
-
-        if new_version and fixed_horizon:
-            yearly_option_expiry_t = dict()
+        yearly_option_expiry_t = dict()
 
         yearly_profits = dict()
         yearly_cumu_profits = dict()
@@ -2350,8 +2280,6 @@ class FirmWorldEnv_ROT(ParallelEnv):
             p[agent] = self.p[agent_i,:,:].tolist()
             p_comm[agent] = self.p_comm[agent_i,:,:].tolist()
 
-            if new_version and fixed_horizon==False:
-                p_JV_Opt[agent] = self.p_JV_Opt[agent_i, :, :].tolist()
 
             yearly_profits[agent] = self.yearly_profits[agent].tolist()
             yearly_cumu_profits[agent] = self.yearly_cumu_profits[agent].tolist()
@@ -2365,8 +2293,7 @@ class FirmWorldEnv_ROT(ParallelEnv):
             yearly_action_mask[agent] = self.yearly_action_mask[agent].tolist()
             yearly_action_mask_budget[agent] = self.yearly_action_mask_budget[agent].tolist()
 
-            if new_version and fixed_horizon:
-                yearly_option_expiry_t[agent] = self.yearly_option_expiry_t[agent].tolist()
+            yearly_option_expiry_t[agent] = self.yearly_option_expiry_t[agent].tolist()
 
             wealth[agent] = self.wealth[agent_i,:].tolist()
             wealth_share[agent] = self.wealth_share[agent_i,:].tolist()
@@ -2375,11 +2302,7 @@ class FirmWorldEnv_ROT(ParallelEnv):
         env_dict['p'] = p
         env_dict['p_comm'] = p_comm
 
-        if new_version and fixed_horizon==False:
-            env_dict['p_JV_Opt'] = p_JV_Opt
-
-        if new_version and fixed_horizon:
-            env_dict['yearly_option_expiry_t'] = yearly_option_expiry_t
+        env_dict['yearly_option_expiry_t'] = yearly_option_expiry_t
 
         env_dict['yearly_profits'] = yearly_profits
         env_dict['yearly_cumu_profits'] = yearly_cumu_profits
@@ -2448,7 +2371,6 @@ class FirmWorldEnv_ROT(ParallelEnv):
         data_dict['agent_wise_mode_deact'] = self.agent_wise_mode_deact
         data_dict['option_premium_base'] = self.option_premium_base
 
-        if new_version and fixed_horizon:
-            data_dict['option_duration'] = self.option_duration
+        data_dict['option_duration'] = self.option_duration
 
         return data_dict

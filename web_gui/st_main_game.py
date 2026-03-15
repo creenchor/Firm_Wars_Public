@@ -151,25 +151,15 @@ def main_game(allow_return: bool = True, return_destination: str = 'landing', ta
                                     help="Total number of years in the game")
 
                     if is_ROT:
-                        if new_version:
-                            row_2[5].metric('Option Duration (Years)',
-                                            f"{st.session_state.context['option_duration']:.0f}",
-                                            help="Number of years for which options are valid.")
-                        else:
-                            row_2[5].metric('Subrounds / Year',
-                                            f"{st.session_state.context['num_sub_rounds']:.0f}",
-                                            help="Number of subrounds to be played each year. Each subround an action can be taken.")
+                        row_2[5].metric('Option Duration (Years)',
+                                        f"{st.session_state.context['option_duration']:.0f}",
+                                        help="Number of years for which options are valid.")
+
 
                 with st.expander("Additional Simulation Metrics"):
+                    further_cols_r1 = st.columns(9)
+                    further_cols_r2 = st.columns(9)
 
-
-
-                    if new_version:
-                        further_cols_r1 = st.columns(9)
-                        further_cols_r2 = st.columns(9)
-                    else:
-                        further_cols_r1 = st.columns(8)
-                        further_cols_r2 = st.columns(8)
 
                     # Group 1: JV_local_mitigation, loc_partn_int_uncert_power, partner_scaling_factor
                     # Group 1: LoF_strength, LoF_decay, mean_LoF_size
@@ -223,10 +213,9 @@ def main_game(allow_return: bool = True, return_destination: str = 'landing', ta
                                                   f"{st.session_state.context['option_premium_base']:.2%}",
                                                   help="Baseline option premium")
 
-                        if new_version:
-                            further_cols_r2[8].metric('Subrounds / Year',
-                                            f"{st.session_state.context['num_sub_rounds']:.0f}",
-                                            help="Number of subrounds to be played each year. Each subround an action can be taken.")
+                        further_cols_r2[8].metric('Subrounds / Year',
+                                        f"{st.session_state.context['num_sub_rounds']:.0f}",
+                                        help="Number of subrounds to be played each year. Each subround an action can be taken.")
 
         st.markdown("---")
 
