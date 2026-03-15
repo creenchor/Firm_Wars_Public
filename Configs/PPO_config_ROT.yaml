@@ -1,0 +1,50 @@
+hyperparameters:
+  # Training
+  UPDATE_EPOCHS: 10               # Number of update epochs for each batch
+  BATCH_SIZE: 64                  # Mini Batch Size
+
+  # PPO
+  PG_COEF: 0.2                    # Coefficient of policy loss
+  VF_COEF: 0.01                   # Coefficient of value loss
+  ENT_COEF: 0.0025                # Coefficient of entropy loss
+
+  CLIP_COEF: 0.1                  # Clip coefficient for policiy updates
+  CLIP_VLOSS: True                # Activate value loss clipping
+  CLIP_VLOSS_COEF: 0.8            # Coefficient for value loss cliipping
+
+  ENT_DECAY: 0.81                  # Entropy decay
+
+  LR_ALPHA: 0.0000025               # Learning Rate
+  ANNEAL_LR: False                # Activate learning rate annealing (anneals LR after each round)
+  DYN_ANNEAL_LR: False            # Activate dynamic learning rate annealing (anneals LR if rewards are unchagend since last round)
+  LR_ANNEAL_RATE: 0.99            # Learing rate annealing rate
+
+  GAMMA: 0.99                     # Discount factor from Belman-equation (time-value of future rewards)
+  GAE_LAMBDA: 0.99                # Generalized advantage estimate: Balancing immediate and future rewards; 0=Only look at immediate rewards (from t to t+1) , 1=look at all rewards until final step
+
+  NORM_ADV: False                 # Normalize advantage estimates
+  NORM_RETURN: False              # Normalize returns
+
+  MAX_GRAD_NORM: null             # Clip gradients
+  TARGET_KL: null                 # Smoothes out the KL-Distributions, but really hard to set the value
+
+  EPSILON: 0                      # Rate of random actions to increase exploration
+  EPISOLON_ANNEALING: 1           # Annealing rate for epsilon
+
+training_schedule:
+  num_rounds: 30                  # Number of round to do training for
+  training_period: 20             # Number of update iterations before evaluation and entropy coef updates
+  num_episodes: 1                 # Number of episodes to collect for each world of batch per update
+  train_parallel_world: 108       # Maximum number of parallel worlds - high values increase generalizability, might limit performance in single worlds
+  self_play: True                 # Whether opponent agents,
+  self_play_all_learning: True    # Whether, rollouts from all agents are used for training if self-play is activated
+  early_stopping: True            # Whether to use an early stopping regime
+  ES_metric: geo_wealth_ratio     # Which metric to use as early stopping criterion
+  ES_delta: 0.2                   # Minimum improvement required
+  ES_patience: 5                  # Patience for improvement until stop signal
+  ES_smoothing: 3                 # Smoothing window if rolling averages are to be used
+
+data_dict_config:
+  int_reward_scale: 1             # Scaling of Intermediate Rewards
+  aux_reward_scale: 0             # Scaling of auxiliary rewards
+  aux_reward_lookback: null       # Lookback period for auxiliary rewards

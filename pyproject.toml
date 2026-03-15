@@ -1,0 +1,40 @@
+[tool.poetry]
+package-mode = false
+
+
+[tool.poetry.dependencies]
+python = "^3.10"
+numpy = "^1.26.0"
+pettingzoo = "^1.24.1"
+torch = { version="2.3.1", source= "cuda_pytorch" }
+torchaudio = { version="2.3.1", source= "cuda_pytorch" }
+torchvision = { version="0.18.1", source= "cuda_pytorch" }
+matplotlib = "^3.8.0"
+pandas = "^2.1.1"
+transformers = "^4.48.3"
+captum = "^0.8.0"
+flask ="^3.1.1"
+ollama = "^0.5.1"
+streamlit = "^1.47.1"
+flask_cors = "^6.0.1"
+pycountry = "^24.6.1"
+pyjwt = "^2.10.1"
+pyyaml = "^6.0.2"
+bcrypt = "^4.3.0"
+pydantic = "^2.12.3"
+openai = "2.6.0"
+anthropic = "0.71.0"
+tiktoken = "0.12.0"
+statsmodels = "^0.14.4"
+seaborn = "^0.13.2"
+python-docx ="^1.1.2"
+
+
+[[tool.poetry.source]]
+name = "cuda_pytorch"
+url = "https://download.pytorch.org/whl/cu121"
+priority = "explicit"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

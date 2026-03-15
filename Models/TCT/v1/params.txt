@@ -1,0 +1,1 @@
+--path test/hyp_s_090625_TCT/TCT-24-0.01 --firmworld_version TCT --parallel_worlds 90 --num_episodes 1 --num_worlds 5 --num_rounds 30 --num_agents 2 3 5 --num_countries 40 60 80 --num_years 30 50 --ent_coef 0.01 --none_agg_type 2

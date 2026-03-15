@@ -1,0 +1,1051 @@
+openapi: 3.1.0
+info:
+  title: FirmWorld API
+  version: "0.4.0"
+  description: |
+    OpenAPI spec generated from Flask routes.
+
+    Key points:
+    - JWT authentication is required for protected endpoints (use Bearer token in Authorization header)
+    - Authentication endpoints available: register, login, get user info, change password
+    - Responses for POST /games, POST /games/{game_id}/action, and GET /games/{game_id} share the same structure.
+    - Two game classes are modeled via oneOf on `content.obs`:
+        • TCT: action options { JV, WOS } per country
+        • ROT: action options { Exit, JV, JV_Opt, WOS } per country; adds extra context fields and per-country `option_premium`.
+    - `action_mask` and `countries` are dynamic maps (keys are country indices as strings).
+    - POST /games request body fields are all optional with server-side defaults.
+    - User registration is restricted to wu.ac.at email domains.
+
+servers:
+  - url: http://localhost:5055
+    description: Local development
+  - url: 'https://firmwars.eu.pythonanywhere.com/'
+    description: Production
+
+tags:
+  - name: Health
+  - name: Games
+  - name: Authentication
+  - name: Session
+  - name: Admin
+
+paths:
+  /connection_test:
+    get:
+      tags: [Health]
+      summary: Connectivity check
+      responses:
+        "200":
+          description: Connection successful
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Connection Successful
+
+  /games:
+    post:
+      tags: [Games]
+      summary: Start a new game
+      description: |
+        Create a new game with optional parameters. All parameters have defaults if not provided.
+        You can send an empty request body or omit the request body entirely to use all defaults.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        description: |
+          All fields are optional; server applies defaults if omitted.
+          You can send an empty JSON object {} or omit the request body entirely.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartGameRequest"
+            examples:
+              defaults:
+                summary: Server defaults if you send an empty body or no body
+                value: {}
+              explicit:
+                summary: Override some defaults
+                value:
+                  session_id: null
+                  firmworld_version: "TCT"
+                  num_countries: 40
+                  num_years: 15
+                  num_agent: 3
+                  seed: 3
+                  opponent_type: "RB"
+                  advisor: null
+                  data_dict: {}
+      responses:
+        "200":
+          description: Game created; initial state returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarningsAndContent"
+        "400":
+          description: Bad request (malformed JSON)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error (initialization failed)
+          content:
+            text/plain:
+              schema:
+                type: string
+    get:
+      tags: [Games]
+      summary: List games (summaries)
+      description: Returns only games owned by the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Map of game_id to summary for user's games
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  $ref: "#/components/schemas/GameSummary"
+              example:
+                "game-123-uuid": {
+                  "num_years": 15,
+                  "num_countries": 40,
+                  "num_agents": 3,
+                  "agents": ["firm_0", "firm_1", "firm_2"],
+                  "current_year": 5,
+                  "seed": 3,
+                  "version": "TCT",
+                  "advisor": null,
+                  "opponent_type": "RB",
+                  "game_over": false
+                }
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /games/{game_id}:
+    get:
+      tags: [Games]
+      summary: Get latest state for a game
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: Latest state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarningsAndContent"
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Game does not belong to user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "420":
+          description: Unknown game
+          content:
+            text/plain:
+              schema: { type: string }
+    delete:
+      tags: [Games]
+      summary: Delete a game (and clean up)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Game with ID 123 successfully deleted
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Game does not belong to user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "420":
+          description: Unknown game
+          content:
+            text/plain:
+              schema: { type: string }
+
+  /games/{game_id}/action:
+    post:
+      tags: [Games]
+      summary: Submit an action for the next round
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActionRequest"
+      responses:
+        "200":
+          description: Round processed; updated state returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarningsAndContent"
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Game does not belong to user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "420":
+          description: Unknown or expired game
+          content:
+            text/plain:
+              schema: { type: string }
+        "423":
+          description: Invalid input body
+          content:
+            text/plain:
+              schema: { type: string }
+        "424":
+          description: Error resolving game ownership/status
+          content:
+            text/plain:
+              schema: { type: string }
+        "425":
+          description: Game does not belong to user or already over
+          content:
+            text/plain:
+              schema: { type: string }
+
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a new user
+      description: Register a new user account with email and password. Only wu.ac.at email domains are allowed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              email: "user@wu.ac.at"
+              password: "securepassword123"
+      responses:
+        "201":
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSuccessResponse"
+        "400":
+          description: Bad request (missing data, invalid email format)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login user
+      description: Authenticate user with email and password, returns JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: "user@wu.ac.at"
+              password: "securepassword123"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSuccessResponse"
+        "400":
+          description: Bad request (missing email or password)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current user info
+      description: Get information about the currently authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User information retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfoResponse"
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/change-password:
+    post:
+      tags: [Authentication]
+      summary: Change user password
+      description: Change the password for the currently authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+            example:
+              current_password: "oldpassword123"
+              new_password: "newpassword456"
+      responses:
+        "200":
+          description: Password updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessageResponse"
+        "400":
+          description: Bad request (missing passwords)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid current password or missing authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to update password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/guest:
+    post:
+      tags: [Authentication]
+      summary: Guest login
+      description: Authenticate user with guest token and return JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestLoginRequest"
+            example:
+              guest_token: "abc123def456"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSuccessResponse"
+        "400":
+          description: Bad request (missing guest_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid token or user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/update_info:
+    post:
+      tags: [Authentication]
+      summary: Update user information
+      description: Store additional user information for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserInfoRequest"
+            example:
+              user_info: {"department": "Business", "study_year": 2}
+      responses:
+        "200":
+          description: User info stored successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessageResponse"
+        "400":
+          description: Bad request (missing user_info)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to store user info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /session:
+    post:
+      tags: [Session]
+      summary: Log session state
+      description: Store session state data for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogSessionRequest"
+            example:
+              session_state: {"page": "game", "timestamp": "2023-10-16T10:30:00Z"}
+      responses:
+        "200":
+          description: Session state logged successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessageResponse"
+        "400":
+          description: Bad request (missing session_state)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to log session state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      tags: [Session]
+      summary: Retrieve session state
+      description: Get the last stored session state for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Session state retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Last stored session state
+                additionalProperties: true
+        "401":
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "420":
+          description: No previous session state
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "No previous session state"
+
+  /admin/guest_tokens:
+    post:
+      tags: [Admin]
+      summary: Create guest tokens
+      description: Create guest tokens for an experiment (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGuestTokensRequest"
+            example:
+              num_tokens: 10
+              experiment_id: "exp_2023_study1"
+      responses:
+        "200":
+          description: Guest tokens created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestTokensResponse"
+        "400":
+          description: Bad request (missing required fields)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Failed creating guest tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /auth/login or /auth/register
+
+  parameters:
+    GameId:
+      name: game_id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Game identifier (string)
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Streamlit session identifier (UUID)
+
+  schemas:
+    # ---------- Requests ----------
+    StartGameRequest:
+      type: object
+      description: All fields optional; server uses defaults if omitted.
+      properties:
+        session_id:
+          type: [ "string", "null" ]
+          format: uuid
+          default: null
+        firmworld_version:
+          type: string
+          enum:
+            - "TCT"
+            - "ROT"
+          default: "TCT"
+        num_countries:
+          type: integer
+          default: 40
+        num_years:
+          type: integer
+          default: 15
+        num_agent:
+          type: integer
+          default: 3
+        seed:
+          type: integer
+          default: 3
+        opponent_type:
+          type: string
+          enum:
+            - "RB"
+            - "AI"
+          default: "RB"
+        advisor:
+          type: [ "string", "null" ]
+          enum:
+            - "RB"
+            - "AI"
+            - null
+          default: null
+        data_dict:
+          type: object
+          additionalProperties: true
+          default: {}
+      additionalProperties: true
+
+    ActionRequest:
+      type: object
+      required: [country, mode]
+      properties:
+        country:
+          type: integer
+          description: Country index
+        mode:
+          type: integer
+          description: Entry mode index (interpreted per game class)
+
+    # ---------- Shared response wrapper ----------
+    WarningsAndContent:
+      type: object
+      required: [content, warnings]
+      properties:
+        content:
+          $ref: "#/components/schemas/Content"
+        warnings:
+          type: array
+          items:
+            type: string
+
+    # ---------- Core content ----------
+    Content:
+      type: object
+      required: [id, game_over, obs, wealth, wealth_share]
+      properties:
+        advisor:
+          type: [ "null", "string" ]
+          description: Type of advisor (RB, AI) or null if none
+          example: "RB"
+        advisor_action:
+          type: [ "null", "object" ]
+          description: Recommended action from advisor
+          properties:
+            country:
+              type: [ "string", "number" ]
+              description: Country index or "N/A"
+            mode:
+              type: string
+              description: Entry mode recommendation
+          example: {"country": "5", "mode": "JV"}
+        advisor_performance:
+          type: [ "null", "number" ]
+          description: Performance ratio compared to advisor (only available when game is over)
+        game_over:
+          type: boolean
+          description: Whether the game has ended
+        id:
+          type: string
+          description: Game identifier (UUID-like)
+        obs:
+          oneOf:
+            - $ref: "#/components/schemas/ObsClass_TCT"
+            - $ref: "#/components/schemas/ObsClass_ROT"
+          description: Observation/state object; varies by game class.
+        performance:
+          type: [ "null", "number" ]
+          description: Performance ratio compared to benchmark (only available when game is over)
+        wealth:
+          type: number
+          description: Current accumulated wealth/profit
+        wealth_share:
+          type: number
+          description: Share of total wealth across all players (0-1)
+
+    # ---------- Game classes ----------
+    ObsClass_TCT:
+      type: object
+      required: [action_mask, context, countries, playhist]
+      properties:
+        action_mask:
+          type: object
+          description: Map of country_id -> available actions (TCT uses JV/WOS).
+          additionalProperties:
+            $ref: "#/components/schemas/ActionOptionsClass_TCT"
+        context:
+          $ref: "#/components/schemas/ContextBase"
+        countries:
+          type: object
+          description: Map of country_id -> country state metrics.
+          additionalProperties:
+            $ref: "#/components/schemas/CountryStateBase"
+        previous_context:
+          type: [ "null", "object" ]
+          description: Context from previous round
+          additionalProperties: true
+        playhist:
+          type: object
+          description: Historical actions of all players
+          additionalProperties:
+            type: object
+            additionalProperties: true
+
+    ObsClass_ROT:
+      type: object
+      required: [action_mask, context, countries, playhist]
+      properties:
+        action_mask:
+          type: object
+          description: Map of country_id -> available actions (ROT uses Exit/JV/JV_Opt/WOS).
+          additionalProperties:
+            $ref: "#/components/schemas/ActionOptionsClass_ROT"
+        context:
+          allOf:
+            - $ref: "#/components/schemas/ContextBase"
+            - $ref: "#/components/schemas/ContextClassROTExtras"
+        countries:
+          type: object
+          description: Map of country_id -> country state metrics (ROT adds option_premium).
+          additionalProperties:
+            $ref: "#/components/schemas/CountryStateClassROT"
+        previous_context:
+          type: [ "null", "object" ]
+          description: Context from previous round
+          additionalProperties: true
+        playhist:
+          type: object
+          description: Historical actions of all players
+          additionalProperties:
+            type: object
+            additionalProperties: true
+
+    # ---------- Action options ----------
+    ActionOptionsClass_TCT:
+      type: object
+      description: Available actions for TCT per country.
+      properties:
+        JV:  { type: integer, description: "0/1 availability mask", enum: [0, 1] }
+        WOS: { type: integer, description: "0/1 availability mask", enum: [0, 1] }
+      additionalProperties: false
+      example: { "JV": 1, "WOS": 0 }
+
+    ActionOptionsClass_ROT:
+      type: object
+      description: Available actions for ROT per country.
+      properties:
+        Exit:   { type: integer, description: "0/1 availability mask", enum: [0, 1] }
+        JV:     { type: integer, description: "0/1 availability mask", enum: [0, 1] }
+        JV_Opt: { type: integer, description: "0/1 availability mask", enum: [0, 1] }
+        WOS:    { type: integer, description: "0/1 availability mask", enum: [0, 1] }
+      additionalProperties: false
+      example: { "Exit": 1, "JV": 1, "JV_Opt": 0, "WOS": 1 }
+
+    # ---------- Context ----------
+    ContextBase:
+      type: object
+      description: Base context shared by all game classes. Additional fields may appear.
+      properties:
+        JV_cost: { type: number }
+        JV_local_mitigation: { type: number }
+        LoF_decay: { type: number }
+        LoF_strength: { type: number }
+        WOS_cost: { type: number }
+        brand_degradation: { type: number }
+        brand_power: { type: number }
+        brand_value: { type: number }
+        comp_int: { type: number }
+        cumu_profit: { type: number }
+        curr_year: { type: number }
+        exp: { type: number }
+        exp_comp_power: { type: number }
+        exp_int_uncert_power: { type: number }
+        fma: { type: number }
+        loc_partn_int_uncert_power: { type: number }
+        local_global_exch_fact: { type: number }
+        mean_LoF_size: { type: number }
+        num_agents: { type: number }
+        num_countries: { type: number }
+        num_years: { type: number }
+        partner_scaling_factor: { type: number }
+        peak_y_in_ib: { type: number }
+        saving_rate: { type: number }
+        sigma: { type: number }
+      additionalProperties: true
+
+    ContextClassROTExtras:
+      type: object
+      description: Extra fields present only for ROT games.
+      properties:
+        curr_sub_round:      { type: number }
+        num_sub_rounds:      { type: number }
+        option_premium_base: { type: number }
+      additionalProperties: true
+
+    # ---------- Countries ----------
+    CountryStateBase:
+      type: object
+      description: Metrics per country.
+      properties:
+        LoF: { type: number }
+        app_local_experience: { type: number }
+        commitment: { type: number }
+        competitor_presence: { type: number }
+        curr_avail_partn_count: { type: number }
+        current_market_size: { type: number }
+        distance: { type: number }
+        govern_qual: { type: number }
+        ori_avail_partn_count: { type: number }
+        presence: { type: number }
+        presence_duration: { type: number }
+      additionalProperties: true
+
+    CountryStateClassROT:
+      allOf:
+        - $ref: "#/components/schemas/CountryStateBase"
+        - type: object
+          properties:
+            option_premium: { type: number }
+
+    # ---------- Other models ----------
+    GameSummary:
+      type: object
+      description: Summary of a game returned by GET /games
+      properties:
+        num_years: { type: integer }
+        num_countries: { type: integer }
+        num_agents: { type: integer }
+        agents:
+          type: array
+          items: { type: string }
+          description: Array of agent names like ["firm_0", "firm_1", "firm_2"]
+        current_year: { type: integer }
+        seed: { type: integer }
+        version: { type: string }
+        advisor: 
+          type: ["string", "null"]
+          description: Advisor type or null if no advisor
+        opponent_type: { type: string }
+        game_over: { type: boolean }
+
+    # ---------- Authentication models ----------
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address (must be from wu.ac.at domain)
+          example: "user@wu.ac.at"
+        password:
+          type: string
+          minLength: 1
+          description: User password
+          example: "securepassword123"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "user@wu.ac.at"
+        password:
+          type: string
+          description: User password
+          example: "securepassword123"
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          description: Current user password
+          example: "oldpassword123"
+        new_password:
+          type: string
+          minLength: 1
+          description: New password for the user
+          example: "newpassword456"
+
+    GuestLoginRequest:
+      type: object
+      required: [guest_token]
+      properties:
+        guest_token:
+          type: string
+          description: Guest authentication token
+          example: "abc123def456"
+
+    UpdateUserInfoRequest:
+      type: object
+      required: [user_info]
+      properties:
+        user_info:
+          type: object
+          additionalProperties: true
+          description: User information to store
+          example: {"department": "Business", "study_year": 2}
+
+    LogSessionRequest:
+      type: object
+      required: [session_state]
+      properties:
+        session_state:
+          type: object
+          additionalProperties: true
+          description: Session state data to log
+          example: {"page": "game", "timestamp": "2023-10-16T10:30:00Z"}
+
+    CreateGuestTokensRequest:
+      type: object
+      required: [num_tokens, experiment_id]
+      properties:
+        num_tokens:
+          type: integer
+          minimum: 1
+          description: Number of guest tokens to create
+          example: 10
+        experiment_id:
+          type: string
+          description: Experiment identifier
+          example: "exp_2023_study1"
+
+    AuthSuccessResponse:
+      type: object
+      required: [message, token, user]
+      properties:
+        message:
+          type: string
+          description: Success message
+          example: "Login successful"
+        token:
+          type: string
+          description: JWT authentication token
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        user:
+          $ref: "#/components/schemas/UserInfo"
+
+    UserInfoResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          allOf:
+            - $ref: "#/components/schemas/UserInfo"
+            - type: object
+              properties:
+                created_at:
+                  type: string
+                  format: date-time
+                  description: Account creation timestamp
+
+    UserInfo:
+      type: object
+      required: [id, email, role]
+      properties:
+        id:
+          type: integer
+          description: User ID
+          example: 1
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "user@wu.ac.at"
+        role:
+          type: string
+          enum: [player, admin]
+          description: User role
+          example: "player"
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: "Invalid email or password"
+
+    SuccessMessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Success message
+          example: "Password updated successfully"
+
+    GuestTokensResponse:
+      type: object
+      required: [message, guest_tokens]
+      properties:
+        message:
+          type: string
+          description: Success message
+          example: "Guest tokens created successfully"
+        guest_tokens:
+          type: array
+          items:
+            type: string
+          description: Array of created guest tokens
+          example: ["token1", "token2", "token3"]
