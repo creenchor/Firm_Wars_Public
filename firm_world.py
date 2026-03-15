@@ -14,8 +14,8 @@ from pettingzoo.utils.env import ParallelEnv
 from pathlib import Path
 
 # Indicator between expeirment version and final version
-new_version = True
-fixed_horizon = True
+new_version = False
+fixed_horizon = False
 
 init_time = 0
 assign_act_time = 0

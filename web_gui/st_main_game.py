@@ -5,7 +5,7 @@ import web_gui.st_utils as web_gui_utils
 import web_gui.st_config as web_gui_config
 from web_gui.st_pages import register_page, PAGE_NAMINGS
 
-new_version = True
+new_version = False
 
 @register_page('main', 'Game Interface')
 def main_game(allow_return: bool = True, return_destination: str = 'landing', target_destination: str = 'results'):

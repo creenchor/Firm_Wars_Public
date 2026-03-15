@@ -178,6 +178,8 @@ All Results are stored in your path in a folder `/charts`
 
 For Paper 3, you can either just reproduce the statistical analysis, based on my data provided in resources. Alternatively, I also provide instructions how to set up the experiment for LLMs and humans respectively. 
 
+If you want repeat the experiment in the exact same version, that I use, use this snapshot of the repository. Otherwise, checkout the latest commit. 
+
 ### Analyzing experiment data
 To reproduce the statistical analysis, based on my sample of LLM runs, expert samples and student samples, use the respective notebook:
 1. Run `jupyter notebook` in the console.

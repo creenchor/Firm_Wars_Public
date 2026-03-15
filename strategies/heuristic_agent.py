@@ -5,8 +5,8 @@ from torch.distributions import Categorical
 AGENT_REGISTRY = {}
 
 # REMINDER: Finalize on new version
-new_version = True
-fixed_horizon = True
+new_version = False
+fixed_horizon = False
 
 def register_heuristic_agent(sim_id):
     def decorator(cls):
