@@ -105,7 +105,7 @@ python Analysis/shap_tests.py
 All Results are stored in your path in a folder `/charts`
 
 ## Paper 2
-Reproduction pipeline for Paper 2 (details to be added).
+Reproduction pipeline for Paper 2.
 
 ### Simulation Calibration:
 #### Step 1: 
